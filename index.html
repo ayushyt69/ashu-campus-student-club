@@ -2006,6 +2006,70 @@
     </div>
   </div>
 
+  <!-- ASHU.CAMPUS LEGACY BROWSER COMPATIBILITY -->
+  <script>
+    (function () {
+      // Older Android WebViews may not implement Element.replaceChildren().
+      if (window.Element && !Element.prototype.replaceChildren) {
+        Element.prototype.replaceChildren = function () {
+          while (this.firstChild) this.removeChild(this.firstChild);
+          for (var i = 0; i < arguments.length; i++) {
+            this.appendChild(
+              typeof arguments[i] === "string"
+                ? document.createTextNode(arguments[i])
+                : arguments[i]
+            );
+          }
+        };
+      }
+
+      // Reveal content immediately when IntersectionObserver is unavailable.
+      if (!("IntersectionObserver" in window)) {
+        window.IntersectionObserver = function (callback) {
+          this.observe = function (element) {
+            callback([{
+              isIntersecting: true,
+              target: element,
+              intersectionRatio: 1
+            }], this);
+          };
+          this.unobserve = function () {};
+          this.disconnect = function () {};
+        };
+      }
+
+      // Lightweight URLSearchParams fallback for the plain key/value objects used here.
+      if (!("URLSearchParams" in window)) {
+        window.URLSearchParams = function (values) {
+          this.toString = function () {
+            var parts = [];
+            for (var key in values) {
+              if (Object.prototype.hasOwnProperty.call(values, key)) {
+                parts.push(
+                  encodeURIComponent(key) + "=" +
+                  encodeURIComponent(String(values[key]))
+                );
+              }
+            }
+            return parts.join("&");
+          };
+        };
+      }
+
+      if (!window.requestAnimationFrame) {
+        window.requestAnimationFrame = function (callback) {
+          return window.setTimeout(callback, 16);
+        };
+      }
+
+      if (window.Element && !Element.prototype.remove) {
+        Element.prototype.remove = function () {
+          if (this.parentNode) this.parentNode.removeChild(this);
+        };
+      }
+    })();
+  </script>
+
   <script>
     /* MOBILE NAVIGATION */
 

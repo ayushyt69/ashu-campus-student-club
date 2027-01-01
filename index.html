@@ -2367,24 +2367,21 @@
           photoBase64: photoBase64
         };
 
-        // Send JSON as a CORS-safelisted text/plain POST.
-        // The POST response is opaque; its result is retrieved through JSONP.
-        // Wait for the POST request to finish before checking its result.
-        // With no-cors, the response is opaque, but fetch still resolves
-        // after the browser receives the response from the Apps Script endpoint.
-        try {
-          await fetch(APPS_SCRIPT_URL, {
-            method: "POST",
-            mode: "no-cors",
-            headers: {
-              "Content-Type": "text/plain;charset=UTF-8"
-            },
-            body: JSON.stringify(payload)
-          });
-        } catch (postError) {
-          // A no-cors network failure cannot expose server details.
-          // Continue to check the request token in case Apps Script processed it.
-        }
+        // Start the submission immediately, then check its token in parallel.
+        // This avoids making mobile users wait for the opaque no-cors POST
+        // response before the first registration-status check.
+        // The POST is still sent exactly once with the same payload and endpoint.
+        fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: {
+            "Content-Type": "text/plain;charset=UTF-8"
+          },
+          body: JSON.stringify(payload)
+        }).catch(() => {
+          // The opaque POST cannot expose server details. Keep checking the
+          // request token in case Apps Script received and processed it.
+        });
 
         const result = await getRegistrationResult(requestToken);
 

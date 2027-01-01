@@ -253,20 +253,59 @@
       align-items: center;
       justify-content: center;
       gap: 10px;
-      background: var(--yellow);
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      background-color: var(--yellow);
+      background-image: linear-gradient(
+        110deg,
+        transparent 35%,
+        rgba(255,255,255,.38) 50%,
+        transparent 65%
+      );
+      background-size: 250% 100%;
       color: var(--navy);
       padding: 16px 23px;
       border-radius: 9px;
       font-size: 13px;
       font-weight: 800;
-      transition: transform .25s, box-shadow .25s;
+      transition: transform .25s ease, box-shadow .25s ease;
+      animation: primaryBtnShine 4s ease-in-out infinite;
       border: none;
       cursor: pointer;
+      box-shadow: 0 5px 16px rgba(255,214,107,.16);
+    }
+
+    .primary-btn span {
+      display: inline-block;
+      transition: transform .25s ease;
     }
 
     .primary-btn:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 12px 35px rgba(255,214,107,.2);
+      transform: translateY(-3px);
+      box-shadow: 0 12px 28px rgba(255,214,107,.24);
+    }
+
+    .primary-btn:hover span {
+      transform: translateX(4px);
+    }
+
+    .primary-btn:focus-visible {
+      outline: 3px solid rgba(255,214,107,.55);
+      outline-offset: 4px;
+    }
+
+    @keyframes primaryBtnShine {
+      0%, 55% { background-position: 150% 0; }
+      100% { background-position: -150% 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .primary-btn,
+      .primary-btn span {
+        animation: none;
+        transition: none;
+      }
     }
 
     .text-link {

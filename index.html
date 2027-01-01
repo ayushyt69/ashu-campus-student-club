@@ -1920,10 +1920,7 @@
             <input type="checkbox" id="membershipConsent" required>
             <span>
               I confirm that the information provided is accurate
-              and agree to the club's
-              <a href="privacy-policy.html" target="_blank">Privacy Policy</a>
-              and
-              <a href="terms-and-conditions.html" target="_blank">Terms and Conditions</a>.
+and acknowledge the club's privacy and membership terms.
             </span>
           </label>
 
@@ -1982,9 +1979,7 @@
           <a href="#benefits">Benefits</a>
           <a href="#about">About</a>
           <a href="#registration">Join the Club</a>
-          <a href="privacy-policy.html">Privacy Policy</a>
-          <a href="terms-and-conditions.html">Terms</a>
-        </div>
+</div>
       </div>
 
       <div class="footer-bottom">
@@ -1994,17 +1989,6 @@
 
     </div>
   </footer>
-
-  <div class="registration-overlay" id="registrationOverlay"
-    role="dialog" aria-modal="true" aria-labelledby="registrationOverlayTitle"
-    aria-describedby="registrationOverlayText" aria-hidden="true">
-    <div class="registration-overlay-card">
-      <div class="registration-loader" aria-hidden="true"></div>
-      <div class="registration-result-icon" id="registrationResultIcon" aria-hidden="true"></div>
-      <h2 class="registration-overlay-title" id="registrationOverlayTitle">Processing your registration</h2>
-      <p class="registration-overlay-text" id="registrationOverlayText">Please wait while we check your details.</p>
-    </div>
-  </div>
 
   <!-- ASHU.CAMPUS LEGACY BROWSER COMPATIBILITY -->
   <script>
@@ -2133,384 +2117,23 @@
       }
     });
 
-    /* ASHU.CAMPUS STUDENT CLUB — APPS SCRIPT CONNECTION */
-
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyAT4bPxUbUaP1s70PnjxP_VMATaBRfEOsHyfl2QKVUxTYVAmD3CT7s9dLhoeP5zNna/exec";
-
+    /* REGISTRATION — TEMPORARILY PAUSED FOR WORKFLOW REDESIGN */
     const registrationForm = document.getElementById("registrationForm");
     const formMessage = document.getElementById("formMessage");
     const submitBtn = document.getElementById("submitBtn");
-    const profilePhotoInput = document.getElementById("profilePhoto");
-    const registrationOverlay = document.getElementById("registrationOverlay");
-    const registrationOverlayTitle = document.getElementById("registrationOverlayTitle");
-    const registrationOverlayText = document.getElementById("registrationOverlayText");
-    const registrationResultIcon = document.getElementById("registrationResultIcon");
     const membersList = document.getElementById("membersList");
 
-    let memberRotationTimer = null;
-    let membersRequestActive = false;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "REGISTRATION REOPENING SOON";
+    formMessage.textContent =
+      "Registration is temporarily paused while we redesign the joining process.";
+    formMessage.className = "form-message";
+    membersList.textContent =
+      "The member directory will return after the new registration system is ready.";
 
-    function showRegistrationOverlay(title, message) {
-      registrationOverlay.classList.remove("is-success", "is-error");
-      registrationOverlay.classList.add("is-active");
-      registrationOverlay.setAttribute("aria-hidden", "false");
-      registrationOverlayTitle.textContent = title;
-      registrationOverlayText.textContent = message;
-      registrationResultIcon.textContent = "";
-    }
-
-    function showRegistrationResult(success, title, message) {
-      registrationOverlay.classList.remove("is-success", "is-error");
-      registrationOverlay.classList.add(
-        "is-active",
-        success ? "is-success" : "is-error"
-      );
-      registrationOverlay.setAttribute("aria-hidden", "false");
-      registrationOverlayTitle.textContent = title;
-      registrationOverlayText.textContent = message;
-      registrationResultIcon.textContent = success ? "✓" : "!";
-    }
-
-    function hideRegistrationOverlay() {
-      registrationOverlay.classList.remove(
-        "is-active",
-        "is-success",
-        "is-error"
-      );
-      registrationOverlay.setAttribute("aria-hidden", "true");
-    }
-
-    function setRegistrationMessage(message, type) {
-      formMessage.textContent = message;
-      formMessage.className = "form-message " + type;
-    }
-
-    function wait(milliseconds) {
-      return new Promise(resolve => window.setTimeout(resolve, milliseconds));
-    }
-
-    function createRequestToken() {
-      if (window.crypto && typeof window.crypto.randomUUID === "function") {
-        return window.crypto.randomUUID();
-      }
-
-      return "ashu_" + Date.now() + "_" +
-        Math.random().toString(36).slice(2) +
-        Math.random().toString(36).slice(2);
-    }
-
-    function jsonpRequest(parameters, timeoutMs) {
-      return new Promise((resolve, reject) => {
-        const callbackName =
-          "ashuCampusCallback_" + Date.now() + "_" +
-          Math.floor(Math.random() * 1000000);
-
-        const script = document.createElement("script");
-        let settled = false;
-
-        function cleanup() {
-          if (settled) return;
-          settled = true;
-          window.clearTimeout(timeout);
-          script.remove();
-          delete window[callbackName];
-        }
-
-        const timeout = window.setTimeout(() => {
-          cleanup();
-          reject(new Error("The server did not respond in time."));
-        }, timeoutMs || 10000);
-
-        window[callbackName] = data => {
-          cleanup();
-          resolve(data);
-        };
-
-        script.onerror = () => {
-          cleanup();
-          reject(new Error("Could not connect to the registration server."));
-        };
-
-        const query = new URLSearchParams({
-          ...parameters,
-          callback: callbackName,
-          authuser: "0",
-          _: String(Date.now())
-        });
-
-        script.src = APPS_SCRIPT_URL + "?" + query.toString();
-        document.head.appendChild(script);
-      });
-    }
-
-    async function getRegistrationResult(requestToken) {
-      const deadline = Date.now() + 90000;
-      let lastError = null;
-
-      while (Date.now() < deadline) {
-        try {
-          const result = await jsonpRequest({
-            action: "registration-result",
-            token: requestToken
-          }, 9000);
-
-          if (result && result.pending === true) {
-            await wait(900);
-            continue;
-          }
-
-          if (result && typeof result.success === "boolean") {
-            return result;
-          }
-
-          throw new Error("The server returned an invalid registration response.");
-
-        } catch (error) {
-          lastError = error;
-          await wait(1200);
-        }
-      }
-
-      throw new Error(
-        "We couldn't confirm your registration yet. Your request may still be processing. Please wait before trying again."
-      );
-    }
-
-    function readPhotoAsDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(
-          new Error("Your profile photo could not be read. Please select it again.")
-        );
-
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function refreshMembers() {
-      if (membersRequestActive) return;
-      membersRequestActive = true;
-
-      try {
-        const response = await jsonpRequest({
-          action: "members"
-        }, 10000);
-
-        if (
-          !response ||
-          response.success !== true ||
-          !Array.isArray(response.members)
-        ) {
-          throw new Error("Invalid member directory response.");
-        }
-
-        const names = [...new Set(
-          response.members
-            .filter(name => typeof name === "string")
-            .map(name => name.trim())
-            .filter(Boolean)
-        )];
-
-        if (memberRotationTimer) {
-          window.clearInterval(memberRotationTimer);
-          memberRotationTimer = null;
-        }
-
-        membersList.replaceChildren();
-
-        if (names.length === 0) {
-          const status = document.createElement("span");
-          status.className = "members-status";
-          status.textContent = "No registered members yet.";
-          membersList.appendChild(status);
-          return;
-        }
-
-        let currentIndex = 0;
-
-        function displayMember() {
-          const nameElement = document.createElement("span");
-          nameElement.className = "member-name";
-          nameElement.textContent = names[currentIndex];
-          membersList.replaceChildren(nameElement);
-
-          window.requestAnimationFrame(() => {
-            nameElement.classList.add("is-visible");
-          });
-        }
-
-        displayMember();
-
-        if (names.length > 1) {
-          memberRotationTimer = window.setInterval(() => {
-            const current = membersList.querySelector(".member-name");
-
-            if (current) {
-              current.classList.remove("is-visible");
-            }
-
-            window.setTimeout(() => {
-              currentIndex = (currentIndex + 1) % names.length;
-              displayMember();
-            }, 260);
-          }, 2600);
-        }
-
-      } catch (error) {
-        if (!membersList.querySelector(".member-name")) {
-          const status = document.createElement("span");
-          status.className = "members-status";
-          status.textContent = "Member list is temporarily unavailable.";
-          membersList.replaceChildren(status);
-        }
-      } finally {
-        membersRequestActive = false;
-      }
-    }
-
-    registrationForm.addEventListener("submit", async event => {
+    registrationForm.addEventListener("submit", event => {
       event.preventDefault();
-
-      if (!registrationForm.reportValidity()) return;
-
-      const selectedPhoto = profilePhotoInput.files[0];
-
-      if (selectedPhoto) {
-        const allowedTypes = [
-          "image/jpeg",
-          "image/png",
-          "image/webp"
-        ];
-
-        if (!allowedTypes.includes(selectedPhoto.type)) {
-          setRegistrationMessage(
-            "Please choose a JPEG, PNG or WebP profile photo.",
-            "error"
-          );
-          return;
-        }
-
-        if (selectedPhoto.size > 10 * 1024 * 1024) {
-          setRegistrationMessage(
-            "Profile photo must not exceed 10 MB.",
-            "error"
-          );
-          return;
-        }
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = "SUBMITTING...";
-      formMessage.className = "form-message";
-      formMessage.textContent = "";
-
-      showRegistrationOverlay(
-        "Submitting your registration",
-        "Please wait while we securely submit your details."
-      );
-
-      try {
-        let photoBase64 = "";
-
-        if (selectedPhoto) {
-          photoBase64 = await readPhotoAsDataUrl(selectedPhoto);
-        }
-
-        const requestToken = createRequestToken();
-
-        const payload = {
-          requestToken: requestToken,
-          fullName: document.getElementById("fullName").value.trim(),
-          email: document.getElementById("email").value.trim(),
-          dob: document.getElementById("dob").value,
-          membershipConsent:
-            document.getElementById("membershipConsent").checked,
-          notificationConsent:
-            document.getElementById("notificationConsent").checked,
-          photoBase64: photoBase64
-        };
-
-        // Start the submission immediately, then check its token in parallel.
-        // This avoids making mobile users wait for the opaque no-cors POST
-        // response before the first registration-status check.
-        // The POST is still sent exactly once with the same payload and endpoint.
-        fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: {
-            "Content-Type": "text/plain;charset=UTF-8"
-          },
-          body: JSON.stringify(payload)
-        }).catch(() => {
-          // The opaque POST cannot expose server details. Keep checking the
-          // request token in case Apps Script received and processed it.
-        });
-
-        const result = await getRegistrationResult(requestToken);
-
-        if (!result.success) {
-          const message = result.message ||
-            "Your registration could not be completed.";
-
-          showRegistrationResult(
-            false,
-            result.code === "DUPLICATE_EMAIL"
-              ? "Already registered"
-              : "Registration unsuccessful",
-            message
-          );
-
-          setRegistrationMessage(message, "error");
-          await wait(2200);
-          hideRegistrationOverlay();
-          return;
-        }
-
-        showRegistrationResult(
-          true,
-          "Registration successful",
-          "Your registration has been completed successfully. Welcome to ASHU.CAMPUS Student Club!"
-        );
-
-        setRegistrationMessage(
-          "Your registration has been completed successfully.",
-          "success"
-        );
-
-        registrationForm.reset();
-        await refreshMembers();
-
-        await wait(2200);
-        hideRegistrationOverlay();
-
-      } catch (error) {
-        const message = error.message ||
-          "Something went wrong. Please try again.";
-
-        showRegistrationResult(
-          false,
-          "Registration status not confirmed",
-          message
-        );
-
-        setRegistrationMessage(message, "error");
-
-        await wait(2600);
-        hideRegistrationOverlay();
-
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "JOIN FOR FREE →";
-      }
     });
-
-    // Load the public first-name-only member directory on page load.
-    refreshMembers();
-
-    // Keep the member directory updated while the page remains open.
-    window.setInterval(refreshMembers, 60000);
 
   </script>
 

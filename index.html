@@ -2371,14 +2371,22 @@
 
         // Send JSON as a CORS-safelisted text/plain POST.
         // The POST response is opaque; its result is retrieved through JSONP.
-        fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          mode: "no-cors",
-          headers: {
-            "Content-Type": "text/plain;charset=UTF-8"
-          },
-          body: JSON.stringify(payload)
-        }).catch(() => null);
+        // Wait for the POST request to finish before checking its result.
+        // With no-cors, the response is opaque, but fetch still resolves
+        // after the browser receives the response from the Apps Script endpoint.
+        try {
+          await fetch(APPS_SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: {
+              "Content-Type": "text/plain;charset=UTF-8"
+            },
+            body: JSON.stringify(payload)
+          });
+        } catch (postError) {
+          // A no-cors network failure cannot expose server details.
+          // Continue to check the request token in case Apps Script processed it.
+        }
 
         const result = await getRegistrationResult(requestToken);
 

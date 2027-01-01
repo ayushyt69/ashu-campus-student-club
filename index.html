@@ -1819,7 +1819,7 @@
 
     /* GOOGLE APPS SCRIPT REGISTRATION ENDPOINT */
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzbA9yoQF6vnVijaRtpyiZX7vZi4iU2BpDrYsfnEmUid9EXHgXkhofVX7cJL1ThFc1r/exec";
-    const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+    const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
 
     registrationForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -1843,7 +1843,7 @@
       const selectedPhoto = photoInput.files[0];
 
       if (selectedPhoto && selectedPhoto.size > MAX_PHOTO_SIZE) {
-        formMessage.textContent = "Your photo must be 5 MB or smaller.";
+        formMessage.textContent = "Your photo must be 10 MB or smaller.";
         formMessage.className = "form-message error";
         return;
       }

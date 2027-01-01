@@ -1559,8 +1559,8 @@
             <div class="step-number">01</div>
             <h3>Fill the form</h3>
             <p>
-              Enter your name and email address.
-              Your birthday is optional.
+              Enter your name, email address and date of birth.
+              You may also add an optional profile photo.
             </p>
           </div>
 
@@ -1642,14 +1642,13 @@
           </div>
 
           <div class="form-group">
-            <label for="dob">
-              Date of Birth <span class="optional">(Optional)</span>
-            </label>
+            <label for="dob">Date of Birth *</label>
 
             <input
               type="date"
               id="dob"
               name="dob"
+              required
             >
 
             <div class="birthday-note">
@@ -1660,6 +1659,21 @@
             <p class="privacy-note">
               Your date of birth stays private with us.
               We respect your privacy and won't share it with anyone.
+            </p>
+          </div>
+
+          <div class="form-group">
+            <label for="profilePhoto">
+              Profile Photo <span class="optional">(Optional)</span>
+            </label>
+            <input
+              type="file"
+              id="profilePhoto"
+              name="profilePhoto"
+              accept="image/jpeg,image/png,image/webp"
+            >
+            <p class="privacy-note">
+              JPEG, PNG or WebP. Maximum file size: 5 MB.
             </p>
           </div>
 
@@ -1803,16 +1817,9 @@
     const submitBtn = document.getElementById("submitBtn");
     const formMessage = document.getElementById("formMessage");
 
-    /*
-      APPS SCRIPT CONNECTION
-
-      Add your deployed Google Apps Script Web App URL below
-      when the backend is ready.
-
-      Do not use a placeholder URL as a real endpoint.
-    */
-
-    const SCRIPT_URL = "";
+    /* GOOGLE APPS SCRIPT REGISTRATION ENDPOINT */
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzbA9yoQF6vnVijaRtpyiZX7vZi4iU2BpDrYsfnEmUid9EXHgXkhofVX7cJL1ThFc1r/exec";
+    const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
     registrationForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -1832,46 +1839,72 @@
         return;
       }
 
-      const formData = {
-        fullName: document.getElementById("fullName").value.trim(),
-        email: document.getElementById("email").value.trim(),
-        dob: document.getElementById("dob").value,
-        membershipConsent:
-          document.getElementById("membershipConsent").checked,
-        notificationConsent:
-          document.getElementById("notificationConsent").checked
-      };
+      const photoInput = document.getElementById("profilePhoto");
+      const selectedPhoto = photoInput.files[0];
+
+      if (selectedPhoto && selectedPhoto.size > MAX_PHOTO_SIZE) {
+        formMessage.textContent = "Your photo must be 5 MB or smaller.";
+        formMessage.className = "form-message error";
+        return;
+      }
+
+      if (selectedPhoto && !["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type)) {
+        formMessage.textContent = "Please choose a JPEG, PNG or WebP image.";
+        formMessage.className = "form-message error";
+        return;
+      }
 
       submitBtn.disabled = true;
       submitBtn.textContent = "SUBMITTING...";
+      formMessage.textContent = "Submitting your registration securely...";
+      formMessage.className = "form-message success";
 
       try {
+        let photoBase64 = "";
+
+        if (selectedPhoto) {
+          photoBase64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+            reader.onerror = () => reject(new Error("Photo could not be read."));
+            reader.readAsDataURL(selectedPhoto);
+          });
+        }
+
+        const payload = new URLSearchParams({
+          name: document.getElementById("fullName").value.trim(),
+          email: document.getElementById("email").value.trim(),
+          dob: document.getElementById("dob").value
+        });
+
+        if (selectedPhoto) {
+          payload.set("photoBase64", photoBase64);
+          payload.set("photoMimeType", selectedPhoto.type);
+          payload.set("photoName", selectedPhoto.name);
+        }
+
+        /*
+          URL-encoded form data is intentionally used here because
+          Apps Script reads e.parameter without a CORS preflight.
+          The browser cannot read the cross-origin response in no-cors
+          mode, so this confirms dispatch only, not database success.
+        */
         await fetch(SCRIPT_URL, {
           method: "POST",
           mode: "no-cors",
           headers: {
-            "Content-Type": "text/plain;charset=utf-8"
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
           },
-          body: JSON.stringify(formData)
+          body: payload.toString()
         });
 
-        /*
-          no-cors responses cannot confirm whether the server
-          actually saved the registration. A real success
-          confirmation requires a verifiable backend response.
-        */
-
         formMessage.textContent =
-          "Your request has been sent. Please wait for registration confirmation.";
-
+          "Your registration request has been sent. If this email has already been submitted, no duplicate registration will be created.";
         formMessage.className = "form-message success";
-
-        registrationForm.reset();
 
       } catch (error) {
         formMessage.textContent =
-          "Something went wrong while sending your registration. Please try again.";
-
+          "Something went wrong while preparing your registration. Please try again.";
         formMessage.className = "form-message error";
 
       } finally {

@@ -2099,21 +2099,34 @@
       registrationOverlay.setAttribute("aria-hidden", "true");
     }
 
-    function jsonp(params) {
+    function jsonp(params, attempt = 0) {
       return new Promise((resolve, reject) => {
         const callbackName = "ashuClubCallback_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
         const script = document.createElement("script");
-        const timeout = setTimeout(() => finish(new Error("The registration server did not respond.")), 10000);
+        let completed = false;
+        const timeout = setTimeout(() => finish(new Error("The registration server did not respond.")), 15000);
+
         function finish(error, data) {
+          if (completed) return;
+          completed = true;
           clearTimeout(timeout);
           delete window[callbackName];
           script.remove();
-          error ? reject(error) : resolve(data);
+          if (error && attempt < 2) {
+            setTimeout(() => jsonp(params, attempt + 1).then(resolve, reject), 700 * (attempt + 1));
+          } else {
+            error ? reject(error) : resolve(data);
+          }
         }
+
         window[callbackName] = data => finish(null, data);
-        const query = new URLSearchParams({ ...params, callback: callbackName });
+        const query = new URLSearchParams({
+          ...params,
+          callback: callbackName,
+          _request: String(Date.now())
+        });
         script.src = APPS_SCRIPT_URL + "?" + query.toString();
-        script.onerror = () => finish(new Error("Could not connect to the registration server."));
+        script.onerror = () => finish(new Error("Could not load the registration server. Please check your connection and try again."));
         document.head.appendChild(script);
       });
     }

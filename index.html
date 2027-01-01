@@ -1025,6 +1025,111 @@
       }
     }
 
+    /* FULL-SCREEN REGISTRATION FEEDBACK */
+    .registration-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(7, 11, 28, .48);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity .25s ease, visibility .25s ease;
+    }
+
+    .registration-overlay.is-active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .registration-overlay-card {
+      width: min(100%, 360px);
+      padding: 34px 28px;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 18px;
+      background: #191f3d;
+      box-shadow: 0 24px 80px rgba(0,0,0,.38);
+      text-align: center;
+      transform: translateY(10px) scale(.98);
+      transition: transform .25s ease;
+    }
+
+    .registration-overlay.is-active .registration-overlay-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .registration-loader {
+      width: 43px;
+      height: 43px;
+      margin: 0 auto 20px;
+      border: 3px solid rgba(145,163,255,.2);
+      border-top-color: var(--yellow);
+      border-radius: 50%;
+      animation: registrationSpin .8s linear infinite;
+    }
+
+    @keyframes registrationSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .registration-result-icon {
+      display: none;
+      width: 43px;
+      height: 43px;
+      margin: 0 auto 20px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: rgba(67,190,130,.14);
+      color: #9af0c1;
+      font-size: 23px;
+      font-weight: 800;
+    }
+
+    .registration-overlay.is-success .registration-loader,
+    .registration-overlay.is-error .registration-loader {
+      display: none;
+    }
+
+    .registration-overlay.is-success .registration-result-icon,
+    .registration-overlay.is-error .registration-result-icon {
+      display: flex;
+    }
+
+    .registration-overlay.is-error .registration-result-icon {
+      background: rgba(255,133,77,.13);
+      color: #ffb08c;
+    }
+
+    .registration-overlay-title {
+      color: #fff;
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 20px;
+      line-height: 1.35;
+    }
+
+    .registration-overlay-text {
+      margin-top: 10px;
+      color: #b6bdd3;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .registration-overlay,
+      .registration-overlay-card {
+        transition: none;
+      }
+      .registration-loader {
+        animation-duration: 2s;
+      }
+    }
+
     /* FOOTER */
 
     footer {
@@ -1817,6 +1922,17 @@
     </div>
   </footer>
 
+  <div class="registration-overlay" id="registrationOverlay"
+    role="dialog" aria-modal="true" aria-labelledby="registrationOverlayTitle"
+    aria-describedby="registrationOverlayText" aria-hidden="true">
+    <div class="registration-overlay-card">
+      <div class="registration-loader" aria-hidden="true"></div>
+      <div class="registration-result-icon" id="registrationResultIcon" aria-hidden="true"></div>
+      <h2 class="registration-overlay-title" id="registrationOverlayTitle">Processing your registration</h2>
+      <p class="registration-overlay-text" id="registrationOverlayText">Please wait while we check your details.</p>
+    </div>
+  </div>
+
   <script>
     /* MOBILE NAVIGATION */
 
@@ -1885,6 +2001,37 @@
     const registrationForm = document.getElementById("registrationForm");
     const submitBtn = document.getElementById("submitBtn");
     const formMessage = document.getElementById("formMessage");
+    const registrationOverlay = document.getElementById("registrationOverlay");
+    const registrationOverlayTitle = document.getElementById("registrationOverlayTitle");
+    const registrationOverlayText = document.getElementById("registrationOverlayText");
+    const registrationResultIcon = document.getElementById("registrationResultIcon");
+
+    function showRegistrationLoading() {
+      registrationOverlay.className = "registration-overlay is-active";
+      registrationOverlay.setAttribute("aria-hidden", "false");
+      registrationOverlayTitle.textContent = "Processing your registration";
+      registrationOverlayText.textContent = "Please wait while we check your details.";
+      registrationResultIcon.textContent = "";
+      document.body.style.overflow = "hidden";
+    }
+
+    function showRegistrationResult(type, title, message) {
+      registrationOverlay.className = "registration-overlay is-active is-" + type;
+      registrationOverlayTitle.textContent = title;
+      registrationOverlayText.textContent = message;
+      registrationResultIcon.textContent = type === "success" ? "✓" : "!";
+    }
+
+    function closeRegistrationOverlay() {
+      registrationOverlay.className = "registration-overlay";
+      registrationOverlay.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+    }
+
+    function wait(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
 
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzbA9yoQF6vnVijaRtpyiZX7vZi4iU2BpDrYsfnEmUid9EXHgXkhofVX7cJL1ThFc1r/exec";
     const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
@@ -2015,12 +2162,10 @@
       const email = document.getElementById("email").value.trim().toLowerCase();
 
       submitBtn.disabled = true;
-      submitBtn.textContent = "CHECKING...";
-      formMessage.textContent = "Checking your registration details...";
-      formMessage.className = "form-message success";
+      submitBtn.textContent = "PROCESSING...";
+      showRegistrationLoading();
 
       try {
-        // Check first so an existing email receives an explicit duplicate message.
         const check = await callRegistrationApi({
           action: "checkEmail",
           email
@@ -2031,8 +2176,14 @@
         }
 
         if (check.exists === true) {
-          formMessage.textContent = "This email address is already registered.";
-          formMessage.className = "form-message error";
+          showRegistrationResult(
+            "error",
+            "Email already registered",
+            "This email address is already registered. Please use a different email address."
+          );
+          registrationForm.reset();
+          await wait(2600);
+          closeRegistrationOverlay();
           return;
         }
 
@@ -2058,11 +2209,8 @@
           payload.set("photoName", selectedPhoto.name);
         }
 
-        submitBtn.textContent = "SUBMITTING...";
-        formMessage.textContent = "Submitting your registration securely...";
+        registrationOverlayText.textContent = "Submitting your registration securely.";
 
-        // The cross-origin POST is intentionally opaque. Verify the saved row
-        // through the JSONP email-check endpoint before reporting success.
         await fetch(SCRIPT_URL, {
           method: "POST",
           mode: "no-cors",
@@ -2074,7 +2222,7 @@
 
         let saved = false;
         for (let attempt = 0; attempt < 5; attempt++) {
-          await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 900 : 1200));
+          await wait(attempt === 0 ? 900 : 1200);
           const verification = await callRegistrationApi({
             action: "checkEmail",
             email
@@ -2089,21 +2237,29 @@
           throw new Error("The registration could not be confirmed as saved.");
         }
 
-        formMessage.textContent =
-          "Registration successful! Your details have been submitted successfully.";
-        formMessage.className = "form-message success";
+        showRegistrationResult(
+          "success",
+          "Registration successful!",
+          "Your details have been submitted successfully."
+        );
         registrationForm.reset();
         await loadMembers();
+        await wait(2600);
+        closeRegistrationOverlay();
 
       } catch (error) {
-        formMessage.textContent =
-          "Registration could not be confirmed. Please try again. If you have already submitted, check with the club administrator before retrying.";
-        formMessage.className = "form-message error";
+        showRegistrationResult(
+          "error",
+          "Registration not confirmed",
+          "We couldn't confirm your submission. Please try again. If you may have already submitted, check with the club administrator before retrying."
+        );
+        await wait(3200);
+        closeRegistrationOverlay();
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "JOIN FOR FREE →";
       }
-    });
+    });;
   </script>
 
 </body>

@@ -1204,6 +1204,51 @@
       line-height: 1.7;
     }
 
+    .registration-overlay-reminder {
+      display: none;
+      margin-top: 18px;
+      padding: 14px;
+      border: 1px solid rgba(154,240,193,.2);
+      border-radius: 12px;
+      background: rgba(67,190,130,.09);
+      color: #d4e8dc;
+      font-size: 13px;
+      line-height: 1.65;
+      text-align: left;
+    }
+
+    .registration-overlay-reminder strong {
+      display: block;
+      margin-bottom: 5px;
+      color: #9af0c1;
+    }
+
+    .registration-overlay-button {
+      display: none;
+      width: 100%;
+      margin-top: 20px;
+      padding: 13px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--yellow);
+      color: #191f3d;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      cursor: pointer;
+    }
+
+    .registration-overlay.is-success .registration-overlay-reminder,
+    .registration-overlay.is-success .registration-overlay-button {
+      display: block;
+    }
+
+    .registration-overlay-button:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: 3px;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .registration-overlay,
       .registration-overlay-card {
@@ -1922,9 +1967,8 @@
             >
 
             <div class="birthday-note">
-              🎉 Remember your birthday! You'll need your registered
-              email address and date of birth to claim your Student Club ID card.
-              We may also use it for birthday wishes and exclusive offers.
+              🎉 Add your birthday so we can surprise you with something special
+              and exclusive birthday discounts!
             </div>
 
             <p class="privacy-note">
@@ -2041,6 +2085,14 @@
       <div class="registration-result-icon" id="registrationResultIcon" aria-hidden="true">✓</div>
       <h2 class="registration-overlay-title" id="registrationOverlayTitle">Submitting your registration</h2>
       <p class="registration-overlay-text" id="registrationOverlayText">Please wait while we securely send your details.</p>
+      <div class="registration-overlay-reminder" id="registrationOverlayReminder">
+        <strong>One important reminder!</strong>
+        Remember your registered email address and date of birth. You'll need both
+        to verify your membership and claim your Student Club ID card. Keep these details safe!
+      </div>
+      <button class="registration-overlay-button" id="registrationOverlayButton" type="button">
+        GOT IT
+      </button>
     </div>
   </div>
 
@@ -2182,6 +2234,7 @@
     const registrationOverlay = document.getElementById("registrationOverlay");
     const registrationOverlayTitle = document.getElementById("registrationOverlayTitle");
     const registrationOverlayText = document.getElementById("registrationOverlayText");
+    const registrationOverlayButton = document.getElementById("registrationOverlayButton");
     const registrationResultIcon = document.getElementById("registrationResultIcon");
 
     const REGISTRATION_ENDPOINT =
@@ -2207,6 +2260,12 @@
     function closeRegistrationOverlay() {
       registrationOverlay.classList.remove("is-active", "is-success", "is-error");
     }
+
+    registrationOverlayButton.addEventListener("click", () => {
+      if (registrationOverlay.classList.contains("is-success")) {
+        closeRegistrationOverlay();
+      }
+    });
 
     function readPhotoAsDataURL(file) {
       return new Promise((resolve, reject) => {
@@ -2298,10 +2357,7 @@
         );
         loadMemberNames();
 
-        registrationOverlayTimer = setTimeout(() => {
-          closeRegistrationOverlay();
-          registrationOverlayTimer = null;
-        }, 1900);
+        // Keep the successful registration reminder visible until GOT IT is clicked.
       } catch (error) {
         showFormMessage(
           "We couldn't confirm whether your registration was received. Please check with the club administrator before submitting again.",

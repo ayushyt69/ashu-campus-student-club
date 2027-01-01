@@ -603,35 +603,83 @@
     .discount-circle {
       width: 270px;
       height: 270px;
+      border: 2px solid var(--yellow);
       border-radius: 50%;
-      background: var(--yellow);
-      color: var(--navy);
+      background: radial-gradient(circle, #202d50 0%, #111c32 72%);
+      color: var(--white);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      box-shadow: 0 0 0 15px rgba(255,214,107,.08),
-                  0 0 0 35px rgba(255,214,107,.04);
       position: relative;
       z-index: 2;
-      animation: circleFloat 4s ease-in-out infinite;
+      box-shadow: 0 0 0 9px rgba(255,214,107,.07),
+                  0 0 32px rgba(99,123,255,.2);
+      animation: emblemFloat 4s ease-in-out infinite;
+    }
+
+    .discount-circle::before {
+      content: "";
+      position: absolute;
+      inset: -12px;
+      border: 1px solid rgba(99,123,255,.8);
+      border-radius: 50%;
+      animation: emblemPulse 2.5s ease-out infinite;
+    }
+
+    .discount-circle::after {
+      content: "";
+      position: absolute;
+      inset: 13px;
+      border: 1px dashed rgba(255,214,107,.55);
+      border-radius: 50%;
+      animation: emblemRotate 24s linear infinite;
+    }
+
+    .membership-icon {
+      color: var(--yellow);
+      font-size: 35px;
+      line-height: 1;
+      margin-bottom: 13px;
+      text-shadow: 0 0 18px rgba(255,214,107,.45);
+      animation: emblemSpark 2s ease-in-out infinite;
     }
 
     .discount-circle strong {
       font-family: 'Space Grotesk', sans-serif;
-      font-size: 62px;
-      line-height: 1;
-      letter-spacing: -3px;
-      animation: extraPulse 2.2s ease-in-out infinite;
+      font-size: clamp(21px, 3vw, 25px);
+      line-height: 1.12;
+      letter-spacing: .3px;
+      z-index: 1;
     }
 
-    .discount-circle span {
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: 1.5px;
-      margin-top: 12px;
-      animation: memberGlow 2.5s ease-in-out infinite;
+    .membership-brand {
+      color: var(--blue-light);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      margin-top: 13px;
+      z-index: 1;
+    }
+
+    @keyframes emblemFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+
+    @keyframes emblemPulse {
+      0% { transform: scale(.94); opacity: .9; }
+      100% { transform: scale(1.13); opacity: 0; }
+    }
+
+    @keyframes emblemRotate {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes emblemSpark {
+      0%, 100% { transform: scale(1); opacity: .8; }
+      50% { transform: scale(1.14); opacity: 1; }
     }
 
     .discount-sticker {
@@ -778,7 +826,7 @@
     /* REGISTRATION */
 
     .registration {
-      padding: 110px 0;
+      padding: 110px 0 34px;
     }
 
     .registration-wrap {
@@ -1629,9 +1677,10 @@
           <div class="discount-star one">✳</div>
           <div class="discount-star two">✦</div>
 
-          <div class="discount-circle">
-            <strong>EXTRA</strong>
-            <span>JUST FOR MEMBERS</span>
+          <div class="discount-circle" aria-label="Just for members">
+            <span class="membership-icon" aria-hidden="true">✦</span>
+            <strong>JUST FOR<br>MEMBERS</strong>
+            <span class="membership-brand">ASHU.CAMPUS CLUB</span>
           </div>
 
           <div class="discount-sticker">

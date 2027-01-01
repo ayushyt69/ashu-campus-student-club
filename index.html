@@ -1961,7 +1961,7 @@
         <h2 id="membersTitle">ASHU.CAMPUS <span>CLUB MEMBERS</span></h2>
       </div>
       <div class="members-list" id="membersList" aria-live="polite">
-        <span class="members-status">Member list will return after the registration system is updated.</span>
+        <span class="members-status">Member list will appear here.</span>
       </div>
     </div>
   </section>
@@ -2071,220 +2071,15 @@
       }
     });
 
-    /* REGISTRATION FORM + APPS SCRIPT BACKEND */
-
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwUWXt0qchNaRNEFSud-hJWKf-85_BgYRkwdb13kjs2kE_oRbZ7UooEHNcbvbYTfKaC/exec";
+    /* REGISTRATION FORM — BACKEND TO BE RECONNECTED */
     const registrationForm = document.getElementById("registrationForm");
-    const submitBtn = document.getElementById("submitBtn");
     const formMessage = document.getElementById("formMessage");
-    const registrationOverlay = document.getElementById("registrationOverlay");
-    const registrationOverlayTitle = document.getElementById("registrationOverlayTitle");
-    const registrationOverlayText = document.getElementById("registrationOverlayText");
-    const registrationResultIcon = document.getElementById("registrationResultIcon");
-    const membersList = document.getElementById("membersList");
-    let isSubmitting = false;
 
-    function showRegistrationOverlay(title, message, state) {
-      registrationOverlay.classList.remove("is-success", "is-error");
-      if (state) registrationOverlay.classList.add(state);
-      registrationResultIcon.textContent = state === "is-success" ? "✓" : state === "is-error" ? "!" : "";
-      registrationOverlayTitle.textContent = title;
-      registrationOverlayText.textContent = message;
-      registrationOverlay.classList.add("is-active");
-      registrationOverlay.setAttribute("aria-hidden", "false");
-    }
-
-    function hideRegistrationOverlay() {
-      registrationOverlay.classList.remove("is-active", "is-success", "is-error");
-      registrationOverlay.setAttribute("aria-hidden", "true");
-    }
-
-    function jsonp(params, attempt = 0) {
-      return new Promise((resolve, reject) => {
-        const callbackName = "ashuClubCallback_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
-        const script = document.createElement("script");
-        let completed = false;
-        const timeout = setTimeout(() => finish(new Error("The registration server did not respond.")), 15000);
-
-        function finish(error, data) {
-          if (completed) return;
-          completed = true;
-          clearTimeout(timeout);
-          delete window[callbackName];
-          script.remove();
-          if (error && attempt < 2) {
-            setTimeout(() => jsonp(params, attempt + 1).then(resolve, reject), 700 * (attempt + 1));
-          } else {
-            error ? reject(error) : resolve(data);
-          }
-        }
-
-        window[callbackName] = data => finish(null, data);
-        const query = new URLSearchParams({
-          ...params,
-          callback: callbackName,
-          _request: String(Date.now())
-        });
-        script.src = APPS_SCRIPT_URL + "?" + query.toString();
-        script.onerror = () => finish(new Error("Could not load the registration server. Please check your connection and try again."));
-        document.head.appendChild(script);
-      });
-    }
-
-    function setFormMessage(message, type) {
-      formMessage.textContent = message;
-      formMessage.className = "form-message " + type;
-    }
-
-    function loadMembers() {
-      jsonp({ action: "members" }).then(data => {
-        const names = Array.isArray(data.names) ? data.names.filter(Boolean) : [];
-        membersList.replaceChildren();
-        if (!data.success || !names.length) {
-          const status = document.createElement("span");
-          status.className = "members-status";
-          status.textContent = "Be the first to join the ASHU.CAMPUS Student Club.";
-          membersList.appendChild(status);
-          return;
-        }
-        let index = 0;
-        const name = document.createElement("span");
-        name.className = "member-name is-visible";
-        name.textContent = names[0];
-        membersList.appendChild(name);
-        if (names.length > 1) {
-          setInterval(() => {
-            name.classList.remove("is-visible");
-            setTimeout(() => {
-              index = (index + 1) % names.length;
-              name.textContent = names[index];
-              name.classList.add("is-visible");
-            }, 260);
-          }, 2400);
-        }
-      }).catch(() => {
-        membersList.innerHTML = '<span class="members-status">Member list is temporarily unavailable.</span>';
-      });
-    }
-
-    function checkEmail(email) {
-      return jsonp({ action: "checkEmail", email });
-    }
-
-    function submitToAppsScript(payload) {
-      return new Promise((resolve, reject) => {
-        const frameName = "ashuClubSubmitFrame";
-        let frame = document.getElementById(frameName);
-        if (!frame) {
-          frame = document.createElement("iframe");
-          frame.name = frameName;
-          frame.id = frameName;
-          frame.hidden = true;
-          document.body.appendChild(frame);
-        }
-        const postForm = document.createElement("form");
-        postForm.method = "POST";
-        postForm.action = APPS_SCRIPT_URL;
-        postForm.target = frameName;
-        postForm.enctype = "application/x-www-form-urlencoded";
-        postForm.acceptCharset = "UTF-8";
-        Object.entries(payload).forEach(([key, value]) => {
-          const input = document.createElement("input");
-          input.type = "hidden";
-          input.name = key;
-          input.value = value;
-          postForm.appendChild(input);
-        });
-        postForm.style.display = "none";
-        document.body.appendChild(postForm);
-        postForm.submit();
-        postForm.remove();
-        resolve();
-      });
-    }
-
-    async function waitForRegistration(email) {
-      const deadline = Date.now() + 25000;
-      while (Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, 1400));
-        try {
-          const result = await checkEmail(email);
-          if (result && result.success && result.exists) return true;
-        } catch (error) {}
-      }
-      return false;
-    }
-
-    registrationForm.addEventListener("submit", async event => {
+    registrationForm.addEventListener("submit", event => {
       event.preventDefault();
-      if (isSubmitting) return;
-      if (!registrationForm.reportValidity()) return;
-
-      const name = document.getElementById("fullName").value.trim();
-      const email = document.getElementById("email").value.trim().toLowerCase();
-      const dob = dobInput.value;
-      const photoInput = document.getElementById("profilePhoto");
-      const photo = photoInput.files && photoInput.files[0];
-
-      if (photo && photo.size > 10 * 1024 * 1024) {
-        setFormMessage("Profile photo must be 10 MB or smaller.", "error");
-        return;
-      }
-      if (photo && !["image/jpeg", "image/png", "image/webp"].includes(photo.type)) {
-        setFormMessage("Please upload a JPEG, PNG or WebP image.", "error");
-        return;
-      }
-
-      isSubmitting = true;
-      submitBtn.disabled = true;
-      submitBtn.textContent = "CHECKING DETAILS...";
-      setFormMessage("", "");
-      showRegistrationOverlay("Checking your details", "Please wait while we check whether this email is already registered.");
-
-      try {
-        const duplicate = await checkEmail(email);
-        if (!duplicate || !duplicate.success) throw new Error("We couldn't verify your email. Please try again.");
-        if (duplicate.exists) throw new Error("This email address is already registered.");
-
-        const payload = { name, email, dob };
-        if (photo) {
-          showRegistrationOverlay("Preparing your photo", "Your profile photo is being prepared securely.");
-          const dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(new Error("Could not read the selected photo."));
-            reader.readAsDataURL(photo);
-          });
-          payload.photoBase64 = String(dataUrl).split(",")[1] || "";
-          payload.photoMimeType = photo.type;
-          payload.photoName = photo.name;
-        }
-
-        showRegistrationOverlay("Submitting your registration", "Please keep this page open while we securely submit your details.");
-        submitBtn.textContent = "SUBMITTING...";
-        await submitToAppsScript(payload);
-
-        showRegistrationOverlay("Verifying your registration", "Your submission was sent. We are confirming that it has been recorded.");
-        const saved = await waitForRegistration(email);
-        if (!saved) throw new Error("We couldn't confirm your registration yet. Please wait a moment and check your email before trying again.");
-
-        registrationForm.reset();
-        setFormMessage("Your registration has been submitted successfully. Welcome to the ASHU.CAMPUS Student Club!", "success");
-        showRegistrationOverlay("Registration successful!", "Your details have been recorded successfully. Welcome to the club.", "is-success");
-        loadMembers();
-        setTimeout(hideRegistrationOverlay, 2600);
-      } catch (error) {
-        setFormMessage(error.message || "Something went wrong. Please try again.", "error");
-        showRegistrationOverlay("Registration not completed", error.message || "Please try again.", "is-error");
-        setTimeout(hideRegistrationOverlay, 3200);
-      } finally {
-        isSubmitting = false;
-        submitBtn.disabled = false;
-        submitBtn.textContent = "JOIN FOR FREE →";
-      }
+      formMessage.textContent = "Registration is temporarily unavailable while our registration system is being updated. Please check back soon.";
+      formMessage.className = "form-message error";
     });
-
-    loadMembers();
 
   </script>
 

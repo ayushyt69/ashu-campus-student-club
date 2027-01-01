@@ -965,6 +965,77 @@
       margin-top: 17px;
     }
 
+    /* OUR MEMBERS */
+
+    .members-section {
+      padding: 38px 0 42px;
+      background: #151b36;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .members-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .members-heading {
+      flex-shrink: 0;
+    }
+
+    .members-heading .section-label {
+      margin-bottom: 7px;
+    }
+
+    .members-heading h2 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 22px;
+      letter-spacing: -.5px;
+    }
+
+    .members-list {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+
+    .member-name {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 13px;
+      border: 1px solid rgba(145,163,255,.25);
+      border-radius: 999px;
+      background: rgba(99,123,255,.09);
+      color: #e7eaff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .members-status {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: right;
+    }
+
+    @media (max-width: 650px) {
+      .members-inner {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .members-list {
+        justify-content: flex-start;
+      }
+
+      .members-status {
+        text-align: left;
+      }
+    }
+
     /* FOOTER */
 
     footer {
@@ -1673,7 +1744,7 @@
               accept="image/jpeg,image/png,image/webp"
             >
             <p class="privacy-note">
-              JPEG, PNG or WebP. Maximum file size: 5 MB.
+              JPEG, PNG or WebP. Maximum file size: 10 MB.
             </p>
           </div>
 
@@ -1714,6 +1785,22 @@
     </section>
 
   </main>
+
+  <!-- OUR MEMBERS -->
+  <section class="members-section" id="our-members" aria-labelledby="membersTitle">
+    <div class="container members-inner">
+      <div class="members-heading">
+        <div class="section-label">THE COMMUNITY</div>
+        <h2 id="membersTitle">OUR MEMBERS</h2>
+      </div>
+      <div>
+        <div class="members-list" id="membersList" aria-live="polite">
+          <span class="members-status">Loading members...</span>
+        </div>
+        <p class="members-status" id="membersCount" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
 
   <!-- FOOTER -->
 
@@ -1811,33 +1898,97 @@
 
     /* REGISTRATION FORM */
 
-    const registrationForm =
-      document.getElementById("registrationForm");
-
+    const registrationForm = document.getElementById("registrationForm");
     const submitBtn = document.getElementById("submitBtn");
     const formMessage = document.getElementById("formMessage");
 
-    /* GOOGLE APPS SCRIPT REGISTRATION ENDPOINT */
     const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzbA9yoQF6vnVijaRtpyiZX7vZi4iU2BpDrYsfnEmUid9EXHgXkhofVX7cJL1ThFc1r/exec";
     const MAX_PHOTO_SIZE = 10 * 1024 * 1024;
 
-    registrationForm.addEventListener("submit", async (event) => {
+    // Apps Script JSONP endpoints: action=checkEmail and action=members.
+    function callRegistrationApi(params, timeoutMs = 12000) {
+      return new Promise((resolve, reject) => {
+        const callbackName = "ashuClubCallback_" + Date.now() + "_" +
+          Math.random().toString(36).slice(2);
+        const script = document.createElement("script");
+        const query = new URLSearchParams({
+          ...params,
+          callback: callbackName
+        });
+        let settled = false;
+
+        const cleanup = () => {
+          delete window[callbackName];
+          script.remove();
+          clearTimeout(timer);
+        };
+
+        const finish = (error, data) => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          error ? reject(error) : resolve(data);
+        };
+
+        const timer = setTimeout(
+          () => finish(new Error("The registration service did not respond.")),
+          timeoutMs
+        );
+
+        window[callbackName] = data => finish(null, data);
+        script.onerror = () =>
+          finish(new Error("Could not connect to the registration service."));
+        script.src = SCRIPT_URL + "?" + query.toString();
+        document.head.appendChild(script);
+      });
+    }
+
+    /* PUBLIC FIRST-NAME MEMBER LIST */
+    async function loadMembers() {
+      const list = document.getElementById("membersList");
+      const count = document.getElementById("membersCount");
+
+      try {
+        const result = await callRegistrationApi({ action: "members" });
+        if (!result || result.success !== true || !Array.isArray(result.names)) {
+          throw new Error("Invalid members response.");
+        }
+
+        const names = [...new Set(result.names
+          .map(name => String(name || "").trim())
+          .filter(Boolean))];
+
+        list.replaceChildren();
+
+        if (!names.length) {
+          list.textContent = "Be the first to join our community.";
+        } else {
+          names.forEach(name => {
+            const chip = document.createElement("span");
+            chip.className = "member-name";
+            chip.textContent = name;
+            list.appendChild(chip);
+          });
+        }
+
+        count.textContent = names.length
+          ? names.length + (names.length === 1 ? " registered member" : " registered members")
+          : "";
+      } catch (error) {
+        list.textContent = "Member list is temporarily unavailable.";
+        count.textContent = "";
+      }
+    }
+
+    loadMembers();
+
+    registrationForm.addEventListener("submit", async event => {
       event.preventDefault();
 
       formMessage.className = "form-message";
       formMessage.textContent = "";
 
-      if (!registrationForm.reportValidity()) {
-        return;
-      }
-
-      if (!SCRIPT_URL) {
-        formMessage.textContent =
-          "The registration form is ready, but the registration service has not been connected yet.";
-
-        formMessage.className = "form-message error";
-        return;
-      }
+      if (!registrationForm.reportValidity()) return;
 
       const photoInput = document.getElementById("profilePhoto");
       const selectedPhoto = photoInput.files[0];
@@ -1848,20 +1999,38 @@
         return;
       }
 
-      if (selectedPhoto && !["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type)) {
+      if (selectedPhoto &&
+          !["image/jpeg", "image/png", "image/webp"].includes(selectedPhoto.type)) {
         formMessage.textContent = "Please choose a JPEG, PNG or WebP image.";
         formMessage.className = "form-message error";
         return;
       }
 
+      const email = document.getElementById("email").value.trim().toLowerCase();
+
       submitBtn.disabled = true;
-      submitBtn.textContent = "SUBMITTING...";
-      formMessage.textContent = "Submitting your registration securely...";
+      submitBtn.textContent = "CHECKING...";
+      formMessage.textContent = "Checking your registration details...";
       formMessage.className = "form-message success";
 
       try {
-        let photoBase64 = "";
+        // Check first so an existing email receives an explicit duplicate message.
+        const check = await callRegistrationApi({
+          action: "checkEmail",
+          email
+        });
 
+        if (!check || check.success !== true) {
+          throw new Error("Could not verify the email address.");
+        }
+
+        if (check.exists === true) {
+          formMessage.textContent = "This email address is already registered.";
+          formMessage.className = "form-message error";
+          return;
+        }
+
+        let photoBase64 = "";
         if (selectedPhoto) {
           photoBase64 = await new Promise((resolve, reject) => {
             const reader = new FileReader();
@@ -1873,7 +2042,7 @@
 
         const payload = new URLSearchParams({
           name: document.getElementById("fullName").value.trim(),
-          email: document.getElementById("email").value.trim(),
+          email,
           dob: document.getElementById("dob").value
         });
 
@@ -1883,12 +2052,11 @@
           payload.set("photoName", selectedPhoto.name);
         }
 
-        /*
-          URL-encoded form data is intentionally used here because
-          Apps Script reads e.parameter without a CORS preflight.
-          The browser cannot read the cross-origin response in no-cors
-          mode, so this confirms dispatch only, not database success.
-        */
+        submitBtn.textContent = "SUBMITTING...";
+        formMessage.textContent = "Submitting your registration securely...";
+
+        // The cross-origin POST is intentionally opaque. Verify the saved row
+        // through the JSONP email-check endpoint before reporting success.
         await fetch(SCRIPT_URL, {
           method: "POST",
           mode: "no-cors",
@@ -1898,15 +2066,33 @@
           body: payload.toString()
         });
 
+        let saved = false;
+        for (let attempt = 0; attempt < 5; attempt++) {
+          await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 900 : 1200));
+          const verification = await callRegistrationApi({
+            action: "checkEmail",
+            email
+          });
+          if (verification && verification.success === true && verification.exists === true) {
+            saved = true;
+            break;
+          }
+        }
+
+        if (!saved) {
+          throw new Error("The registration could not be confirmed as saved.");
+        }
+
         formMessage.textContent =
-          "Your registration request has been sent. If this email has already been submitted, no duplicate registration will be created.";
+          "Registration successful! Your details have been submitted successfully.";
         formMessage.className = "form-message success";
+        registrationForm.reset();
+        await loadMembers();
 
       } catch (error) {
         formMessage.textContent =
-          "Something went wrong while preparing your registration. Please try again.";
+          "Registration could not be confirmed. Please try again. If you have already submitted, check with the club administrator before retrying.";
         formMessage.className = "form-message error";
-
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "JOIN FOR FREE →";

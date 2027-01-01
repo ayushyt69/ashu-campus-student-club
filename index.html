@@ -2248,6 +2248,7 @@
           "Your registration has been submitted successfully. Thank you for joining ASHU.CAMPUS Student Club!",
           "success"
         );
+        loadMemberNames();
       } catch (error) {
         showFormMessage(
           error.message || "Something went wrong. Please try again.",
@@ -2259,8 +2260,73 @@
       }
     });
 
-    membersList.textContent =
-      "The public member directory is coming soon.";
+    /* PUBLIC MEMBER FIRST-NAME ROTATOR */
+    let memberNames = [];
+    let memberIndex = 0;
+    let memberRotationTimer = null;
+
+    function displayMemberName() {
+      if (!memberNames.length) return;
+
+      const nameElement = document.createElement("span");
+      nameElement.className = "member-name";
+      nameElement.textContent = memberNames[memberIndex];
+
+      membersList.replaceChildren(nameElement);
+
+      requestAnimationFrame(() => {
+        nameElement.classList.add("is-visible");
+      });
+
+      memberIndex = (memberIndex + 1) % memberNames.length;
+    }
+
+    function handleClubMembersResponse(data) {
+      if (data && data.success && Array.isArray(data.names)) {
+        memberNames = data.names
+          .filter(name => typeof name === "string")
+          .map(name => name.trim())
+          .filter(Boolean);
+
+        if (memberRotationTimer) {
+          clearInterval(memberRotationTimer);
+          memberRotationTimer = null;
+        }
+
+        if (!memberNames.length) {
+          membersList.textContent = "Be the first to join the ASHU.CAMPUS Student Club!";
+          return;
+        }
+
+        displayMemberName();
+
+        if (memberNames.length > 1) {
+          memberRotationTimer = setInterval(displayMemberName, 2600);
+        }
+      } else {
+        membersList.textContent = "Member names are temporarily unavailable.";
+      }
+    }
+
+    function loadMemberNames() {
+      const callbackName = "handleClubMembersResponse";
+      const script = document.createElement("script");
+
+      window[callbackName] = handleClubMembersResponse;
+      script.src = REGISTRATION_ENDPOINT +
+        "?action=members&callback=" + callbackName +
+        "&_=" + Date.now();
+
+      script.onerror = () => {
+        membersList.textContent = "Member names are temporarily unavailable.";
+        script.remove();
+      };
+
+      script.onload = () => script.remove();
+      document.head.appendChild(script);
+    }
+
+    loadMemberNames();
 
   </script>
 

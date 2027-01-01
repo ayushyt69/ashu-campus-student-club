@@ -952,6 +952,37 @@
       flex-shrink: 0;
     }
 
+    .privacy-policy {
+      margin: -7px 0 20px 27px;
+      color: #c4cbe0;
+      font-size: 11px;
+      line-height: 1.75;
+    }
+
+    .privacy-policy summary {
+      color: var(--yellow);
+      cursor: pointer;
+      font-weight: 700;
+      width: fit-content;
+    }
+
+    .privacy-policy div {
+      padding: 10px 12px;
+      margin-top: 8px;
+      background: rgba(17,24,49,.65);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .privacy-policy p + p {
+      margin-top: 8px;
+    }
+
+    .privacy-policy a {
+      color: var(--yellow);
+      text-decoration: underline;
+    }
+
     .consent a {
       color: var(--yellow);
       text-decoration: underline;
@@ -1912,17 +1943,26 @@
               accept="image/jpeg,image/png,image/webp"
             >
             <p class="privacy-note">
-              JPEG, PNG or WebP. Maximum file size: 10 MB.
+              JPEG, PNG or WebP. Maximum file size: 4 MB.
             </p>
           </div>
 
           <label class="consent">
             <input type="checkbox" id="membershipConsent" required>
             <span>
-              I confirm that the information provided is accurate
-and acknowledge the club's privacy and membership terms.
+              I have read and agree to the Privacy Policy. *
             </span>
           </label>
+
+          <details class="privacy-policy">
+            <summary>Read Privacy Policy</summary>
+            <div>
+              <p>We collect your full name, email address and date of birth to manage your Student Club registration and membership. Your date of birth may also be used for birthday wishes and related offers.</p>
+              <p>Profile photos are optional. If you provide one, it will be stored in the club's Google Drive folder. Registration details are stored in the club's Google Spreadsheet.</p>
+              <p>If a public member directory is introduced, it will display first names only. Email addresses, dates of birth and profile photos will not be displayed publicly.</p>
+              <p>Club announcements and promotional emails are optional and require your separate consent. You can withdraw that consent, or request correction or deletion of your registration details, by emailing <a href="mailto:hello.ashucampus@gmail.com">hello.ashucampus@gmail.com</a>.</p>
+            </div>
+          </details>
 
           <label class="consent">
             <input type="checkbox" id="notificationConsent">
@@ -2117,23 +2157,110 @@ and acknowledge the club's privacy and membership terms.
       }
     });
 
-    /* REGISTRATION — TEMPORARILY PAUSED FOR WORKFLOW REDESIGN */
+    /* REGISTRATION */
     const registrationForm = document.getElementById("registrationForm");
     const formMessage = document.getElementById("formMessage");
     const submitBtn = document.getElementById("submitBtn");
     const membersList = document.getElementById("membersList");
+    const photoInput = document.getElementById("profilePhoto");
+    const membershipConsent = document.getElementById("membershipConsent");
+    const notificationConsent = document.getElementById("notificationConsent");
 
-    submitBtn.disabled = true;
-    submitBtn.textContent = "REGISTRATION REOPENING SOON";
-    formMessage.textContent =
-      "Registration is temporarily paused while we redesign the joining process.";
-    formMessage.className = "form-message";
-    membersList.textContent =
-      "The member directory will return after the new registration system is ready.";
+    const REGISTRATION_ENDPOINT =
+      "https://script.google.com/macros/s/AKfycbx5g7nxMEAa3vMvAxNCt0tu2SyvAneZ_vPKv2Y1vgIsJnuYzDNnWkRuqK0p4Ppibx-z/exec";
 
-    registrationForm.addEventListener("submit", event => {
+    function showFormMessage(message, type) {
+      formMessage.textContent = message;
+      formMessage.className = "form-message " + type;
+      formMessage.style.display = "block";
+    }
+
+    function readPhotoAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        if (!file) {
+          resolve("");
+          return;
+        }
+
+        const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
+        if (!allowedTypes.includes(file.type)) {
+          reject(new Error("Please upload a JPEG, PNG or WebP image."));
+          return;
+        }
+
+        if (file.size > 4 * 1024 * 1024) {
+          reject(new Error("Profile photo must not exceed 4 MB."));
+          return;
+        }
+
+        const reader = new FileReader();
+
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Could not read the profile photo."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    registrationForm.addEventListener("submit", async event => {
       event.preventDefault();
+
+      if (!registrationForm.reportValidity()) return;
+
+      if (!membershipConsent.checked) {
+        showFormMessage("Please accept the Privacy Policy to continue.", "error");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "SUBMITTING...";
+      showFormMessage("Submitting your registration securely. Please wait...", "info");
+
+      try {
+        const photoData = await readPhotoAsDataURL(photoInput.files[0]);
+
+        const payload = {
+          fullName: document.getElementById("fullName").value.trim(),
+          email: document.getElementById("email").value.trim(),
+          dob: document.getElementById("dob").value,
+          photoData: photoData,
+          privacyAccepted: membershipConsent.checked,
+          announcementsConsent: notificationConsent.checked
+        };
+
+        const response = await fetch(REGISTRATION_ENDPOINT, {
+          method: "POST",
+          redirect: "follow",
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+          throw new Error(result.message || "Registration could not be submitted.");
+        }
+
+        registrationForm.reset();
+        showFormMessage(
+          "Your registration has been submitted successfully. Thank you for joining ASHU.CAMPUS Student Club!",
+          "success"
+        );
+      } catch (error) {
+        showFormMessage(
+          error.message || "Something went wrong. Please try again.",
+          "error"
+        );
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "JOIN FOR FREE →";
+      }
     });
+
+    membersList.textContent =
+      "The public member directory is coming soon.";
 
   </script>
 

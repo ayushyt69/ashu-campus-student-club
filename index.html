@@ -2149,6 +2149,21 @@
       });
     }
 
+    async function callRegistrationApiWithRetry(params, attempts = 3, timeoutMs = 6000) {
+      let lastError;
+
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        try {
+          return await callRegistrationApi(params, timeoutMs);
+        } catch (error) {
+          lastError = error;
+          if (attempt < attempts - 1) await wait(700 * (attempt + 1));
+        }
+      }
+
+      throw lastError || new Error("The registration service did not respond.");
+    }
+
     /* PUBLIC FIRST-NAME MEMBER ROTATOR */
     let memberNames = [];
     let activeMemberIndex = 0;
@@ -2241,7 +2256,7 @@
       showRegistrationLoading();
 
       try {
-        const check = await callRegistrationApi({
+        const check = await callRegistrationApiWithRetry({
           action: "checkEmail",
           email
         });
@@ -2296,15 +2311,22 @@
         });
 
         let saved = false;
-        for (let attempt = 0; attempt < 5; attempt++) {
-          await wait(attempt === 0 ? 900 : 1200);
-          const verification = await callRegistrationApi({
-            action: "checkEmail",
-            email
-          });
-          if (verification && verification.success === true && verification.exists === true) {
-            saved = true;
-            break;
+        for (let attempt = 0; attempt < 12; attempt++) {
+          await wait(attempt === 0 ? 1000 : 1400);
+
+          try {
+            const verification = await callRegistrationApi({
+              action: "checkEmail",
+              email
+            }, 6000);
+
+            if (verification && verification.success === true && verification.exists === true) {
+              saved = true;
+              break;
+            }
+          } catch (verificationError) {
+            // A temporary verification timeout must not immediately mark
+            // a successfully submitted registration as failed.
           }
         }
 

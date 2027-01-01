@@ -967,10 +967,10 @@
     /* CENTERED MEMBER NAME ROTATOR */
 
     .members-section {
-      padding: 48px 0 52px;
-      background: #151b36;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
+      padding: 12px 0;
+      background: #111c32;
+      border-top: 1px solid #263b5b;
+      border-bottom: 1px solid #263b5b;
       text-align: center;
     }
 
@@ -979,18 +979,23 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 19px;
+      gap: 4px;
     }
 
     .members-heading h2 {
       font-family: 'Space Grotesk', sans-serif;
-      font-size: clamp(20px, 3vw, 27px);
-      letter-spacing: .4px;
+      font-size: clamp(18px, 2.5vw, 22px);
+      line-height: 1.2;
+      letter-spacing: .35px;
       text-transform: uppercase;
     }
 
+    .members-heading h2 span {
+      color: #f3b849;
+    }
+
     .members-list {
-      min-height: 42px;
+      min-height: 22px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -998,14 +1003,14 @@
     }
 
     .member-name {
-      color: var(--yellow);
+      color: #f3b849;
       font-family: 'Space Grotesk', sans-serif;
-      font-size: clamp(23px, 4vw, 31px);
-      font-weight: 700;
-      letter-spacing: -.5px;
+      font-size: clamp(15px, 2vw, 17px);
+      font-weight: 600;
+      letter-spacing: 0;
       opacity: 0;
-      transform: translateY(8px);
-      transition: opacity .65s ease, transform .65s ease;
+      transform: translateY(4px);
+      transition: opacity .25s ease, transform .25s ease;
     }
 
     .member-name.is-visible {
@@ -1015,7 +1020,7 @@
 
     .members-status {
       color: var(--muted);
-      font-size: 12px;
+      font-size: 11px;
       text-align: center;
     }
 
@@ -1883,7 +1888,7 @@
   <section class="members-section" id="our-members" aria-labelledby="membersTitle">
     <div class="container members-inner">
       <div class="members-heading">
-        <h2 id="membersTitle">ASHU.CAMPUS CLUB MEMBERS</h2>
+        <h2 id="membersTitle">ASHU.CAMPUS <span>CLUB MEMBERS</span></h2>
       </div>
       <div class="members-list" id="membersList" aria-live="polite">
         <span class="members-status">Loading members...</span>
@@ -2094,7 +2099,7 @@
         list.appendChild(name);
         requestAnimationFrame(() => name.classList.add("is-visible"));
         activeMemberIndex = (activeMemberIndex + 1) % memberNames.length;
-      }, current ? 650 : 0);
+      }, current ? 100 : 0);
     }
 
     async function loadMembers() {
@@ -2126,7 +2131,7 @@
         showNextMember();
 
         if (memberNames.length > 1) {
-          memberRotationTimer = window.setInterval(showNextMember, 2600);
+          memberRotationTimer = window.setInterval(showNextMember, 1000);
         }
       } catch (error) {
         list.textContent = "Member list is temporarily unavailable.";

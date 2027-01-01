@@ -2255,6 +2255,10 @@
       submitBtn.textContent = "PROCESSING...";
       showRegistrationLoading();
 
+      // A no-cors POST has an opaque response. Track whether fetch completed
+      // so the UI can distinguish a send failure from an unverified save.
+      let submissionRequestCompleted = false;
+
       try {
         const check = await callRegistrationApiWithRetry({
           action: "checkEmail",
@@ -2309,6 +2313,7 @@
           },
           body: payload.toString()
         });
+        submissionRequestCompleted = true;
 
         let saved = false;
         for (let attempt = 0; attempt < 12; attempt++) {
@@ -2345,12 +2350,18 @@
         closeRegistrationOverlay();
 
       } catch (error) {
+        const failureMessage = submissionRequestCompleted
+          ? "Your submission request was sent, but we couldn't verify whether it was saved. Please don't submit again yet. Contact the club administrator to check your registration first."
+          : "We couldn't send your registration request. Please check your internet connection and try again.";
+
         showRegistrationResult(
           "error",
-          "Registration not confirmed",
-          "We couldn't confirm your submission. Please try again. If you may have already submitted, check with the club administrator before retrying."
+          submissionRequestCompleted
+            ? "Registration awaiting confirmation"
+            : "Registration not submitted",
+          failureMessage
         );
-        await wait(3200);
+        await wait(submissionRequestCompleted ? 5000 : 3200);
         closeRegistrationOverlay();
       } finally {
         submitBtn.disabled = false;

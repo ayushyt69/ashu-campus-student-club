@@ -597,8 +597,7 @@
     .discount-art {
       min-height: 390px;
       display: grid;
-      place-items: center;
-      position: relative;
+      place-items: center;      position: relative;
     }
 
     .discount-circle {
@@ -965,74 +964,64 @@
       margin-top: 17px;
     }
 
-    /* OUR MEMBERS */
+    /* CENTERED MEMBER NAME ROTATOR */
 
     .members-section {
-      padding: 38px 0 42px;
+      padding: 48px 0 52px;
       background: #151b36;
       border-top: 1px solid var(--border);
       border-bottom: 1px solid var(--border);
+      text-align: center;
     }
 
     .members-inner {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-    }
-
-    .members-heading {
-      flex-shrink: 0;
-    }
-
-    .members-heading .section-label {
-      margin-bottom: 7px;
+      justify-content: center;
+      gap: 19px;
     }
 
     .members-heading h2 {
       font-family: 'Space Grotesk', sans-serif;
-      font-size: 22px;
-      letter-spacing: -.5px;
+      font-size: clamp(20px, 3vw, 27px);
+      letter-spacing: .4px;
+      text-transform: uppercase;
     }
 
     .members-list {
+      min-height: 42px;
       display: flex;
-      justify-content: flex-end;
-      flex-wrap: wrap;
-      gap: 9px;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
     }
 
     .member-name {
-      display: inline-flex;
-      align-items: center;
-      padding: 8px 13px;
-      border: 1px solid rgba(145,163,255,.25);
-      border-radius: 999px;
-      background: rgba(99,123,255,.09);
-      color: #e7eaff;
-      font-size: 12px;
+      color: var(--yellow);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(23px, 4vw, 31px);
       font-weight: 700;
+      letter-spacing: -.5px;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity .65s ease, transform .65s ease;
+    }
+
+    .member-name.is-visible {
+      opacity: 1;
+      transform: translateY(0);
     }
 
     .members-status {
       color: var(--muted);
       font-size: 12px;
-      text-align: right;
+      text-align: center;
     }
 
-    @media (max-width: 650px) {
-      .members-inner {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 18px;
-      }
-
-      .members-list {
-        justify-content: flex-start;
-      }
-
-      .members-status {
-        text-align: left;
+    @media (prefers-reduced-motion: reduce) {
+      .member-name {
+        transition: none;
       }
     }
 
@@ -1197,8 +1186,7 @@
         padding: 78px 0;
       }
 
-      .navbar {
-        height: 68px;
+      .navbar {        height: 68px;
       }
 
       .menu-toggle {
@@ -1786,18 +1774,14 @@
 
   </main>
 
-  <!-- OUR MEMBERS -->
+  <!-- ASHU.CAMPUS CLUB MEMBERS -->
   <section class="members-section" id="our-members" aria-labelledby="membersTitle">
     <div class="container members-inner">
       <div class="members-heading">
-        <div class="section-label">THE COMMUNITY</div>
-        <h2 id="membersTitle">OUR MEMBERS</h2>
+        <h2 id="membersTitle">ASHU.CAMPUS CLUB MEMBERS</h2>
       </div>
-      <div>
-        <div class="members-list" id="membersList" aria-live="polite">
-          <span class="members-status">Loading members...</span>
-        </div>
-        <p class="members-status" id="membersCount" aria-live="polite"></p>
+      <div class="members-list" id="membersList" aria-live="polite">
+        <span class="members-status">Loading members...</span>
       </div>
     </div>
   </section>
@@ -1943,10 +1927,31 @@
       });
     }
 
-    /* PUBLIC FIRST-NAME MEMBER LIST */
+    /* PUBLIC FIRST-NAME MEMBER ROTATOR */
+    let memberNames = [];
+    let activeMemberIndex = 0;
+    let memberRotationTimer = null;
+
+    function showNextMember() {
+      const list = document.getElementById("membersList");
+      if (!memberNames.length) return;
+
+      const current = list.querySelector(".member-name");
+      if (current) current.classList.remove("is-visible");
+
+      window.setTimeout(() => {
+        list.replaceChildren();
+        const name = document.createElement("span");
+        name.className = "member-name";
+        name.textContent = memberNames[activeMemberIndex];
+        list.appendChild(name);
+        requestAnimationFrame(() => name.classList.add("is-visible"));
+        activeMemberIndex = (activeMemberIndex + 1) % memberNames.length;
+      }, current ? 650 : 0);
+    }
+
     async function loadMembers() {
       const list = document.getElementById("membersList");
-      const count = document.getElementById("membersCount");
 
       try {
         const result = await callRegistrationApi({ action: "members" });
@@ -1954,29 +1959,30 @@
           throw new Error("Invalid members response.");
         }
 
-        const names = [...new Set(result.names
+        memberNames = [...new Set(result.names
           .map(name => String(name || "").trim())
           .filter(Boolean))];
 
-        list.replaceChildren();
-
-        if (!names.length) {
-          list.textContent = "Be the first to join our community.";
-        } else {
-          names.forEach(name => {
-            const chip = document.createElement("span");
-            chip.className = "member-name";
-            chip.textContent = name;
-            list.appendChild(chip);
-          });
+        if (memberRotationTimer) {
+          clearInterval(memberRotationTimer);
+          memberRotationTimer = null;
         }
 
-        count.textContent = names.length
-          ? names.length + (names.length === 1 ? " registered member" : " registered members")
-          : "";
+        list.replaceChildren();
+
+        if (!memberNames.length) {
+          list.textContent = "Be the first to join our community.";
+          return;
+        }
+
+        activeMemberIndex = 0;
+        showNextMember();
+
+        if (memberNames.length > 1) {
+          memberRotationTimer = window.setInterval(showNextMember, 2600);
+        }
       } catch (error) {
         list.textContent = "Member list is temporarily unavailable.";
-        count.textContent = "";
       }
     }
 

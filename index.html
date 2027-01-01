@@ -2030,6 +2030,19 @@
     </div>
   </footer>
 
+  <!-- REGISTRATION FEEDBACK OVERLAY -->
+  <div class="registration-overlay" id="registrationOverlay"
+    role="dialog" aria-modal="true" aria-live="polite"
+    aria-labelledby="registrationOverlayTitle"
+    aria-describedby="registrationOverlayText">
+    <div class="registration-overlay-card">
+      <div class="registration-loader" aria-hidden="true"></div>
+      <div class="registration-result-icon" id="registrationResultIcon" aria-hidden="true">✓</div>
+      <h2 class="registration-overlay-title" id="registrationOverlayTitle">Submitting your registration</h2>
+      <p class="registration-overlay-text" id="registrationOverlayText">Please wait while we securely send your details.</p>
+    </div>
+  </div>
+
   <!-- ASHU.CAMPUS LEGACY BROWSER COMPATIBILITY -->
   <script>
     (function () {
@@ -2165,14 +2178,33 @@
     const photoInput = document.getElementById("profilePhoto");
     const membershipConsent = document.getElementById("membershipConsent");
     const notificationConsent = document.getElementById("notificationConsent");
+    const registrationOverlay = document.getElementById("registrationOverlay");
+    const registrationOverlayTitle = document.getElementById("registrationOverlayTitle");
+    const registrationOverlayText = document.getElementById("registrationOverlayText");
+    const registrationResultIcon = document.getElementById("registrationResultIcon");
 
     const REGISTRATION_ENDPOINT =
       "https://script.google.com/macros/s/AKfycbx5g7nxMEAa3vMvAxNCt0tu2SyvAneZ_vPKv2Y1vgIsJnuYzDNnWkRuqK0p4Ppibx-z/exec";
+
+    let registrationOverlayTimer = null;
 
     function showFormMessage(message, type) {
       formMessage.textContent = message;
       formMessage.className = "form-message " + type;
       formMessage.style.display = "block";
+    }
+
+    function showRegistrationOverlay(state, title, message) {
+      registrationOverlay.classList.remove("is-success", "is-error");
+      if (state) registrationOverlay.classList.add(state);
+      registrationOverlayTitle.textContent = title;
+      registrationOverlayText.textContent = message;
+      registrationResultIcon.textContent = state === "is-error" ? "!" : "✓";
+      registrationOverlay.classList.add("is-active");
+    }
+
+    function closeRegistrationOverlay() {
+      registrationOverlay.classList.remove("is-active", "is-success", "is-error");
     }
 
     function readPhotoAsDataURL(file) {
@@ -2212,9 +2244,18 @@
         return;
       }
 
+      if (registrationOverlayTimer) {
+        clearTimeout(registrationOverlayTimer);
+        registrationOverlayTimer = null;
+      }
+
       submitBtn.disabled = true;
       submitBtn.textContent = "SUBMITTING...";
-      showFormMessage("Submitting your registration securely. Please wait...", "info");
+      showRegistrationOverlay(
+        "",
+        "Submitting your registration",
+        "Please wait while we securely send your details."
+      );
 
       try {
         const photoData = await readPhotoAsDataURL(photoInput.files[0]);
@@ -2228,8 +2269,15 @@
           announcementsConsent: notificationConsent.checked
         };
 
-        const response = await fetch(REGISTRATION_ENDPOINT, {
+        /*
+         * Apps Script redirects cross-origin POST responses. no-cors lets the
+         * browser complete the submission without trying to read that response.
+         * The response is opaque, so backend validation messages cannot be read
+         * until the Apps Script jsonResponse() fix is deployed.
+         */
+        await fetch(REGISTRATION_ENDPOINT, {
           method: "POST",
+          mode: "no-cors",
           redirect: "follow",
           headers: {
             "Content-Type": "text/plain;charset=utf-8"
@@ -2237,23 +2285,37 @@
           body: JSON.stringify(payload)
         });
 
-        const result = await response.json();
-
-        if (!result.success) {
-          throw new Error(result.message || "Registration could not be submitted.");
-        }
-
         registrationForm.reset();
         showFormMessage(
-          "Your registration has been submitted successfully. Thank you for joining ASHU.CAMPUS Student Club!",
+          "Your registration request has been sent. If this email has already been submitted, no duplicate registration will be created.",
           "success"
         );
+        showRegistrationOverlay(
+          "is-success",
+          "Registration request sent",
+          "Thank you for joining ASHU.CAMPUS Student Club!"
+        );
         loadMemberNames();
+
+        registrationOverlayTimer = setTimeout(() => {
+          closeRegistrationOverlay();
+          registrationOverlayTimer = null;
+        }, 1900);
       } catch (error) {
         showFormMessage(
-          error.message || "Something went wrong. Please try again.",
+          "We couldn't confirm whether your registration was received. Please check with the club administrator before submitting again.",
           "error"
         );
+        showRegistrationOverlay(
+          "is-error",
+          "Submission could not be confirmed",
+          "Your request may still have reached the server. Please check before trying again."
+        );
+
+        registrationOverlayTimer = setTimeout(() => {
+          closeRegistrationOverlay();
+          registrationOverlayTimer = null;
+        }, 3200);
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = "JOIN FOR FREE →";

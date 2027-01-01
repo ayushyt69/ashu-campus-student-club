@@ -2191,7 +2191,14 @@
       const list = document.getElementById("membersList");
 
       try {
-        const result = await callRegistrationApi({ action: "members" });
+        // The public Apps Script endpoint can respond slowly; allow a
+        // longer timeout and one retry so the member ribbon isn't marked
+        // unavailable during a temporary response delay.
+        const result = await callRegistrationApiWithRetry(
+          { action: "members" },
+          2,
+          30000
+        );
         if (!result || result.success !== true || !Array.isArray(result.names)) {
           throw new Error("Invalid members response.");
         }
